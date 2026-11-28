@@ -1,0 +1,176 @@
+---
+const swags = [
+  { position: "left", depth: 47, bulbs: 5 },
+  { position: "middle", depth: 10, bulbs: 6 },
+  { position: "right", depth: 38, bulbs: 5 },
+];
+
+const angles = [-12, 6, -5, 14, -8, 3];
+
+const ornaments = [
+  { side: "left", shape: "star", t: 0.4, drop: 32, tilt: 8 },
+  { side: "right", shape: "bauble", t: 0.6, drop: 26, tilt: -5 },
+  { side: "left", shape: "bell", t: 0.8, drop: 20, tilt: -7 },
+  { side: "right", shape: "snowflake", t: 0.2, drop: 22, tilt: 9 },
+];
+---
+
+<div class="strand" aria-hidden="true">
+  {swags.map(({ position, depth, bulbs }, swagIndex) => {
+    const offset = swags.slice(0, swagIndex).reduce((sum, swag) => sum + swag.bulbs, 0);
+
+    return (
+      <div class:list={["swag", position]}>
+        <svg width="100%" height="100%" viewBox="0 0 100 64" preserveAspectRatio="none">
+          <path d={`M0 -2 Q50 ${2 * depth - 2} 100 -2`} fill="none" stroke="#526454" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+        </svg>
+
+        {Array.from({ length: bulbs }, (_, i) => {
+          const t = (i + 0.5) / bulbs;
+          const y = 4 * depth * t * (1 - t) - 2;
+
+          return (
+            <span
+              class:list={["bulb", { berry: (offset + i) % 2 === 0 }]}
+              style={`left: ${t * 100}%; top: ${y}px; --tilt: ${angles[i]}deg`}
+            />
+          );
+        })}
+
+        {ornaments.filter(({ side }) => side === position).map(({ shape, t, drop, tilt }) => (
+          <svg class:list={["ornament", shape]} viewBox="0 0 40 70" style={`left: ${t * 100}%; top: ${4 * depth * t * (1 - t) - 2}px`}>
+            <g class="pendulum">
+              <path d={`M20 0q-3 1-1 3l1-2Q19 17 21 ${drop}`} fill="none" stroke="#918470" stroke-width=".85" />
+              <g transform={`translate(0 ${drop - 32}) rotate(${tilt} 21 33)`} fill="none" stroke="#a48143" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round">
+                <circle cx="21" cy="34" r="1.6" stroke-width=".95" />
+                {shape === "star" && <path d="m21 36 4.3 9.1 10 1.2-7.4 7 1.8 10-8.7-4.9-9 4.7 2-10-7.2-7 10-1.1z" />}
+                {shape === "bauble" && (
+                  <>
+                    <path d="M17.5 40v-4h7v4" />
+                    <circle cx="21" cy="52" r="12" />
+                    <path d="M13 49q1-4 5-5" stroke-width=".9" />
+                  </>
+                )}
+                {shape === "bell" && <path d="M9 57q5-5 5-13a7 8 0 0 1 14 0q0 8 5 13-12 4-24 0ZM18 60q3 7 6 0" />}
+                {shape === "snowflake" && [0, 60, 120, 180, 240, 300].map((angle) => (
+                  <path transform={`rotate(${angle} 21 49)`} d="M21 49V36m-4 4 4 4 4-4" />
+                ))}
+              </g>
+            </g>
+          </svg>
+        ))}
+      </div>
+    );
+  })}
+</div>
+
+<style>
+  .strand {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    height: 64px;
+    pointer-events: none;
+  }
+
+  .swag {
+    position: relative;
+    flex: 1;
+    display: none;
+  }
+
+  .middle {
+    display: block;
+  }
+
+  .bulb {
+    position: absolute;
+    width: 6px;
+    height: 10px;
+    border-top: 3px solid #475a49;
+    border-radius: 2px 2px 55% 55%;
+    background: #82b891;
+    box-shadow: inset -1px -1px 2px #4c8862, 0 3px 8px 2px #86bf9166;
+    transform: translateX(-50%) rotate(var(--tilt));
+    transform-origin: top center;
+  }
+
+  .berry {
+    background: #d77872;
+    box-shadow: inset -1px -1px 2px #a65350, 0 3px 7px 1px #df918c55;
+  }
+
+  .ornament {
+    position: absolute;
+    width: 40px;
+    height: 70px;
+    transform: translateX(-50%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ornament {
+      pointer-events: auto;
+      overflow: visible;
+    }
+
+    .pendulum {
+      transform-origin: 20px 0;
+    }
+  }
+
+  .bauble, .bell, .snowflake {
+    display: none;
+  }
+
+  @media (min-width: 1100px) {
+    .swag {
+      display: block;
+    }
+
+    .middle {
+      flex: 0 0 768px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .bauble {
+      display: block;
+    }
+  }
+
+  @media (min-width: 1600px) {
+    .bell, .snowflake {
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  document.querySelectorAll<SVGSVGElement>(".ornament").forEach((ornament) => {
+    const pendulum = ornament.querySelector(".pendulum");
+    let swing: Animation | undefined;
+
+    function nudge() {
+      if (!pendulum || reducedMotion.matches || swing?.playState === "running") {
+        return;
+      }
+
+      swing = pendulum.animate(
+        [0, 7, -4, 2, -0.7, 0].map((angle) => ({
+          transform: `rotate(${angle}deg)`,
+          easing: "ease-in-out",
+        })),
+        { duration: 1100 }
+      );
+    }
+
+    ornament.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "mouse") {
+        nudge();
+      }
+    });
+
+    ornament.addEventListener("click", nudge);
+  });
+</script>
